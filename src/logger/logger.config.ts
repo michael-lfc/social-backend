@@ -18,35 +18,38 @@ const consoleTransport = new winston.transports.Console({
   ),
 });
 
-// All logs, rotated daily
-const combinedFile = new winston.transports.DailyRotateFile({
-  dirname: 'logs',
-  filename: 'combined-%DATE%.log',
-  datePattern: 'YYYY-MM-DD',
-  maxFiles: '14d',
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    winston.format.json(),
-  ),
-});
-
-// Errors only
-const errorFile = new winston.transports.DailyRotateFile({
-  dirname: 'logs',
-  filename: 'error-%DATE%.log',
-  datePattern: 'YYYY-MM-DD',
-  level: 'error',
-  maxFiles: '30d',
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    winston.format.errors({ stack: true }),
-    winston.format.json(),
-  ),
-});
+// The file loggers are only created when files can be written,
+// because creating one makes the "logs" folder straight away.
+const fileTransports = canWriteFiles
+  ? [
+      // All logs, rotated daily
+      new winston.transports.DailyRotateFile({
+        dirname: 'logs',
+        filename: 'combined-%DATE%.log',
+        datePattern: 'YYYY-MM-DD',
+        maxFiles: '14d',
+        format: winston.format.combine(
+          winston.format.timestamp(),
+          winston.format.json(),
+        ),
+      }),
+      // Errors only
+      new winston.transports.DailyRotateFile({
+        dirname: 'logs',
+        filename: 'error-%DATE%.log',
+        datePattern: 'YYYY-MM-DD',
+        level: 'error',
+        maxFiles: '30d',
+        format: winston.format.combine(
+          winston.format.timestamp(),
+          winston.format.errors({ stack: true }),
+          winston.format.json(),
+        ),
+      }),
+    ]
+  : [];
 
 export const winstonConfig: winston.LoggerOptions = {
   level: isProd ? 'info' : 'debug',
-  transports: canWriteFiles
-    ? [consoleTransport, combinedFile, errorFile]
-    : [consoleTransport],
+  transports: [consoleTransport, ...fileTransports],
 };
