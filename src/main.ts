@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { RedisIoAdapter } from './common/redis-io.adapter';
 import { getAllowedOrigins } from './config/cors';
 
 async function bootstrap() {
@@ -15,6 +16,14 @@ async function bootstrap() {
 
   const logger = app.get(WINSTON_MODULE_NEST_PROVIDER);
   app.useLogger(logger);
+
+  // With Redis, WebSocket messages reach users on any server instance
+  const redisUrl = process.env.REDIS_URL;
+  if (redisUrl) {
+    const redisAdapter = new RedisIoAdapter(app);
+    redisAdapter.connectToRedis(redisUrl);
+    app.useWebSocketAdapter(redisAdapter);
+  }
 
   app.use(
     helmet({
@@ -42,7 +51,20 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+
+  // On Vercel the Swagger page loads its files from a CDN instead of the server
+  const swaggerAssets = process.env.VERCEL
+    ? {
+        customCssUrl:
+          'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css',
+        customJs: [
+          'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js',
+          'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-standalone-preset.js',
+        ],
+      }
+    : undefined;
+
+  SwaggerModule.setup('api/docs', app, document, swaggerAssets);
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
