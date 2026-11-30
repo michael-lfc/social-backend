@@ -4,40 +4,51 @@ A Facebook-style social network API. Users can register, post text and photos, r
 
 Built with **NestJS**, **PostgreSQL** and **Prisma 7**.
 
+## Production Deployment
+
+The backend is deployed on Vercel.
+
+| Resource | URL |
+|---|---|
+| Live Health Check | https://social-backend-gray.vercel.app/api/v1/health/live |
+| Application Health Check | https://social-backend-gray.vercel.app/api/v1/health |
+| Swagger API Documentation | https://social-backend-gray.vercel.app/api/docs |
+
 ## Features
 
-- **Authentication:** register, login, logout, JWT access tokens (15 minutes) and refresh tokens (7 days)
-- **Profiles:** edit name and bio, upload, change or remove a profile picture (Cloudinary)
-- **Posts:** text and up to 4 images per post, edit the text, delete (images are removed from Cloudinary too)
-- **Feed:** newest first, cursor-based pagination
-- **Comments:** one level of replies, edit and delete (a post's author can delete any comment on their post)
-- **Reactions:** LIKE, LOVE, HAHA, WOW, SAD, ANGRY, one per user per post, change or remove anytime
-- **Live notifications:** reactions, comments and replies, pushed over Socket.IO, with unread count and mark-as-read
-- **Production basics:** rate limiting, Winston logging, Helmet, input validation, health checks, Swagger docs
+- **Authentication:** Register, login, logout, JWT access tokens (15 minutes) and refresh tokens (7 days).
+- **Profiles:** Edit name and bio, upload, change or remove a profile picture (Cloudinary).
+- **Posts:** Text and up to 4 images per post, edit the text, delete posts.
+- **Feed:** Newest first, cursor-based pagination.
+- **Comments:** One level of replies, edit and delete comments.
+- **Reactions:** LIKE, LOVE, HAHA, WOW, SAD, ANGRY. One reaction per user per post.
+- **Live notifications:** Reactions, comments and replies, pushed over Socket.IO, with unread count and mark-as-read.
+- **Production basics:** Rate limiting, Winston logging, Helmet, input validation, health checks and Swagger documentation.
 
-## Tech stack
+## Tech Stack
 
 | Area | Technology |
-| --- | --- |
+|---|---|
 | Framework | NestJS (TypeScript) |
 | Database | PostgreSQL with Prisma 7 (`@prisma/adapter-pg`) |
-| Auth | Passport JWT, bcrypt |
-| File storage | Cloudinary |
+| Authentication | Passport JWT, bcrypt |
+| File Storage | Cloudinary |
 | Real-time | Socket.IO (`@nestjs/websockets`) |
-| Logging | Winston (console and daily rotating files) |
-| Rate limiting | `@nestjs/throttler` |
+| Logging | Winston |
+| Rate Limiting | `@nestjs/throttler` |
 | Validation | `class-validator`, `class-transformer` |
-| Docs and health | Swagger (`@nestjs/swagger`), Terminus |
+| API Documentation | Swagger (`@nestjs/swagger`) |
+| Health Checks | Terminus |
 
-## Getting started
+## Getting Started
 
 ### Prerequisites
 
 - Node.js 22 or newer
-- PostgreSQL (local, or a hosted one such as Neon)
-- A free [Cloudinary](https://cloudinary.com) account
+- PostgreSQL (local or hosted, such as Neon)
+- Cloudinary account
 
-### Setup
+### Installation
 
 ```bash
 git clone https://github.com/michael-lfc/social-backend.git
@@ -46,13 +57,15 @@ npm install
 cp .env.example .env
 ```
 
-Fill in `.env` (see the table below). Generate each JWT secret with:
+Configure your environment variables in `.env`.
+
+Generate JWT secrets:
 
 ```bash
 openssl rand -hex 48
 ```
 
-Create an empty database (for example `social_db`), then:
+Create an empty database and run:
 
 ```bash
 npx prisma migrate dev
@@ -60,119 +73,120 @@ npx prisma generate
 npm run start:dev
 ```
 
-The API runs at `http://localhost:3000/api/v1` and the Swagger docs at `http://localhost:3000/api/docs`.
+The API runs locally at:
 
-> Prisma 7 does not generate the client automatically after a migration, so run `npx prisma generate` after every `migrate dev`.
+`http://localhost:3000/api/v1`
 
-## Environment variables
+Swagger documentation:
+
+`http://localhost:3000/api/docs`
+
+**Note:** Prisma 7 does not generate the client automatically after a migration. Run `npx prisma generate` after every `migrate dev`.
+
+## Environment Variables
 
 | Variable | Description |
-| --- | --- |
+|---|---|
 | `NODE_ENV` | `development` or `production` |
-| `PORT` | Server port (default `3000`). Hosting platforms set this for you |
-| `FRONTEND_URL` | Frontend address allowed by CORS and the WebSocket. Separate several with commas |
+| `PORT` | Server port (default `3000`) |
+| `FRONTEND_URL` | Frontend address allowed by CORS and WebSocket |
 | `DATABASE_URL` | PostgreSQL connection string |
-| `POSTGRES_PASSWORD` | Only used by `docker-compose.yml` |
-| `THROTTLE_TTL` | Rate limit window in milliseconds (default `60000`) |
-| `THROTTLE_LIMIT` | Default requests allowed per window (default `100`) |
-| `JWT_ACCESS_SECRET` | Secret for access tokens (32+ characters) |
-| `JWT_REFRESH_SECRET` | Secret for refresh tokens (32+ characters, different from the access one) |
-| `JWT_ACCESS_EXPIRES_IN` | Access token lifetime in seconds (default `900`) |
-| `JWT_REFRESH_EXPIRES_IN` | Refresh token lifetime in seconds (default `604800`) |
-| `CLOUDINARY_CLOUD_NAME` | From the Cloudinary dashboard |
-| `CLOUDINARY_API_KEY` | From the Cloudinary dashboard |
-| `CLOUDINARY_API_SECRET` | From the Cloudinary dashboard |
+| `THROTTLE_TTL` | Rate limit window in milliseconds |
+| `THROTTLE_LIMIT` | Default requests per window |
+| `JWT_ACCESS_SECRET` | Access token secret |
+| `JWT_REFRESH_SECRET` | Refresh token secret |
+| `JWT_ACCESS_EXPIRES_IN` | Access token lifetime in seconds |
+| `JWT_REFRESH_EXPIRES_IN` | Refresh token lifetime in seconds |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
 
-The app checks these on startup and refuses to start if a required one is missing or invalid.
+## API Overview
 
-## API overview
+All API routes start with `/api/v1`.
 
-All routes start with `/api/v1`. Every route needs a `Bearer` access token unless marked public. Full request and response shapes are in Swagger at `/api/docs`.
+Every route requires a Bearer access token unless explicitly marked public.
 
-### Auth
+Full request and response specifications are available in the [Swagger API Documentation](https://social-backend-gray.vercel.app/api/docs).
 
-| Method | Route | Notes |
-| --- | --- | --- |
-| POST | `/auth/register` | Public |
-| POST | `/auth/login` | Public |
-| POST | `/auth/refresh` | Public. Body: `{ "refreshToken": "..." }` |
-| POST | `/auth/logout` | Invalidates the refresh token |
+### Authentication
+
+| Method | Route | Description |
+|---|---|---|
+| POST | `/auth/register` | Register |
+| POST | `/auth/login` | Login |
+| POST | `/auth/refresh` | Refresh access token |
+| POST | `/auth/logout` | Invalidate refresh token |
 
 ### Users
 
-| Method | Route | Notes |
-| --- | --- | --- |
-| GET | `/users/me` | My profile |
-| PATCH | `/users/me` | Update first name, last name, bio |
-| PUT | `/users/me/avatar` | Multipart, field `avatar` |
-| DELETE | `/users/me/avatar` | Remove profile picture |
-| GET | `/users/:id` | Public profile of any user |
+| Method | Route | Description |
+|---|---|---|
+| GET | `/users/me` | Get my profile |
+| PATCH | `/users/me` | Update profile |
+| PUT | `/users/me/avatar` | Upload/change avatar |
+| DELETE | `/users/me/avatar` | Remove avatar |
+| GET | `/users/:id` | Get public profile |
 
 ### Posts
 
-| Method | Route | Notes |
-| --- | --- | --- |
-| POST | `/posts` | Multipart: `content` and up to 4 `images` (5 MB each) |
-| GET | `/posts` | Feed, paginated |
-| GET | `/posts/user/:userId` | One user's posts, paginated |
-| GET | `/posts/:id` | One post |
-| PATCH | `/posts/:id` | Edit text (author only) |
-| DELETE | `/posts/:id` | Delete (author only) |
+| Method | Route | Description |
+|---|---|---|
+| POST | `/posts` | Create post |
+| GET | `/posts` | Get feed |
+| GET | `/posts/user/:userId` | Get user's posts |
+| GET | `/posts/:id` | Get single post |
+| PATCH | `/posts/:id` | Edit post |
+| DELETE | `/posts/:id` | Delete post |
 
 ### Comments
 
-| Method | Route | Notes |
-| --- | --- | --- |
-| POST | `/posts/:postId/comments` | Add `parentId` to reply to a top-level comment |
-| GET | `/posts/:postId/comments` | Top-level comments, paginated |
-| GET | `/comments/:id/replies` | Replies of a comment, paginated |
-| PATCH | `/comments/:id` | Edit (comment author only) |
-| DELETE | `/comments/:id` | Comment author or post author |
+| Method | Route | Description |
+|---|---|---|
+| POST | `/posts/:postId/comments` | Add comment or reply |
+| GET | `/posts/:postId/comments` | Get comments |
+| GET | `/comments/:id/replies` | Get replies |
+| PATCH | `/comments/:id` | Edit comment |
+| DELETE | `/comments/:id` | Delete comment |
 
 ### Reactions
 
-| Method | Route | Notes |
-| --- | --- | --- |
-| PUT | `/posts/:postId/reaction` | Body: `{ "type": "LOVE" }`. Adds or swaps |
-| DELETE | `/posts/:postId/reaction` | Remove my reaction |
-| GET | `/posts/:postId/reactions` | Totals per type and my own reaction |
-| GET | `/posts/:postId/reactions/users` | Who reacted. Optional `type` filter |
+| Method | Route | Description |
+|---|---|---|
+| PUT | `/posts/:postId/reaction` | Add or change reaction |
+| DELETE | `/posts/:postId/reaction` | Remove reaction |
+| GET | `/posts/:postId/reactions` | Get reaction totals |
+| GET | `/posts/:postId/reactions/users` | Get users who reacted |
 
 ### Notifications
 
-| Method | Route | Notes |
-| --- | --- | --- |
-| GET | `/notifications` | Mine, newest first, paginated |
-| GET | `/notifications/unread-count` | For the bell badge |
-| PATCH | `/notifications/read-all` | Mark everything as read |
+| Method | Route | Description |
+|---|---|---|
+| GET | `/notifications` | Get notifications |
+| GET | `/notifications/unread-count` | Get unread count |
+| PATCH | `/notifications/read-all` | Mark all as read |
 | PATCH | `/notifications/:id/read` | Mark one as read |
 
-### Health (public)
+### Health Checks
 
-| Method | Route | Notes |
-| --- | --- | --- |
-| GET | `/health` | Checks the database and memory |
-| GET | `/health/live` | Simple "is it running" check |
+| Method | Route | Description |
+|---|---|---|
+| GET | `/health` | Check database and memory |
+| GET | `/health/live` | Check application availability |
 
-### Pagination
+## Real-time Notifications
 
-List routes use a cursor instead of page numbers:
+The application uses Socket.IO to deliver real-time notifications.
 
-```
-GET /api/v1/posts?limit=10&cursor=<id of the last item you received>
-```
+Connect to the `/notifications` namespace using an access token.
 
-The response is `{ "data": [...], "nextCursor": "<id>" | null }`. When `nextCursor` is `null`, there are no more items. `limit` is 1 to 50 (default 10).
-
-## Real-time notifications
-
-Connect to the `/notifications` namespace of the server (not under `/api/v1`) with your access token, and listen for the `notification` event:
-
-```js
+```typescript
 import { io } from 'socket.io-client';
 
 const socket = io('http://localhost:3000/notifications', {
-  auth: { token: accessToken },
+  auth: {
+    token: accessToken,
+  },
 });
 
 socket.on('notification', (notification) => {
@@ -180,62 +194,61 @@ socket.on('notification', (notification) => {
 });
 ```
 
-The token can also be sent in an `Authorization: Bearer ...` header. Connections without a valid token are closed.
+Notification types:
 
-Notification types: `POST_REACTION`, `POST_COMMENT` and `COMMENT_REPLY`. You are never notified about your own actions, and changing a reaction refreshes the existing notification instead of adding a new one.
+- `POST_REACTION`
+- `POST_COMMENT`
+- `COMMENT_REPLY`
 
-A quick test script is included. Replace the token with a current access token:
+Users are not notified about their own actions.
 
-```bash
-TOKEN="your_access_token" node scripts/socket-test.js
-```
+## Security and Reliability
 
-## Security and reliability
+- Password hashing with bcrypt (12 rounds).
+- Refresh tokens stored as SHA-256 hashes.
+- JWT authentication and protected routes.
+- Rate limiting on sensitive endpoints.
+- Helmet security headers.
+- CORS configuration.
+- Request validation using `class-validator`.
+- Cloudinary image upload validation.
+- Winston logging with daily rotating files.
+- Health monitoring endpoints.
 
-- Passwords are hashed with bcrypt (12 rounds)
-- Refresh tokens are stored only as SHA-256 hashes, and logging out invalidates them
-- Every route is protected by default. Public routes opt out with `@Public()`
-- Rate limits per minute: register and login 5, avatar upload 5, posts 10, comments 20, reactions 30, everything else 100
-- Helmet security headers, CORS limited to `FRONTEND_URL`, validation that rejects unknown fields
-- Uploads accept only JPEG, PNG, WEBP and GIF, up to 5 MB, and failed uploads never leave orphan images in Cloudinary
-- Winston writes to the terminal and to daily rotating files in `logs/`. Client errors (4xx) are warnings, server errors (5xx) are errors, and requests slower than one second are flagged
+## Project Structure
 
-## Project structure
-
-```
+```text
 src/
-├── auth/            register, login, refresh, logout, JWT strategies and guards
-├── comments/        comments and replies
-├── common/          pagination DTO, exception filter, logging interceptor
-├── config/          settings, environment validation, CORS
-├── health/          health checks
-├── logger/          Winston setup
-├── media/           Cloudinary upload and delete, upload rules
-├── notifications/   REST endpoints, WebSocket gateway, notification service
-├── posts/           posts and image attachments
-├── prisma/          Prisma service
-├── reactions/       emoji reactions
-├── users/           profiles and avatars
+├── auth/
+├── comments/
+├── common/
+├── config/
+├── health/
+├── logger/
+├── media/
+├── notifications/
+├── posts/
+├── prisma/
+├── reactions/
+├── users/
 ├── app.module.ts
 └── main.ts
-prisma/              schema and migrations
-scripts/             socket test script
-test/                end-to-end tests
+
+prisma/
+scripts/
+test/
 ```
 
-### Data model
+## Available Scripts
 
-`User`, `Post`, `PostImage`, `Comment` (replies point to a parent comment), `Reaction` (one per user per post) and `Notification`. Deleting a user, post or comment removes everything that belongs to it.
-
-## Scripts
-
-| Command | What it does |
-| --- | --- |
-| `npm run start:dev` | Run with auto-reload |
-| `npm run build` | Compile to `dist/` |
-| `npm run test:e2e` | End-to-end tests (needs the database running) |
-| `npx prisma migrate dev` | Create and apply a migration locally |
-| `npx prisma migrate deploy` | Apply migrations in production |
+| Command | Description |
+|---|---|
+| `npm run start:dev` | Start development server |
+| `npm run build` | Build application |
+| `npm run test:e2e` | Run end-to-end tests |
+| `npx prisma migrate dev` | Create/apply local migrations |
+| `npx prisma migrate deploy` | Apply production migrations |
+| `npx prisma generate` | Generate Prisma client |
 
 ## Docker
 
@@ -243,19 +256,23 @@ test/                end-to-end tests
 docker compose up --build
 ```
 
-This starts the API on port 3000 and PostgreSQL (exposed on host port 5434). Set `POSTGRES_PASSWORD` in `.env` first. Migrations run automatically on startup.
+Starts the API and PostgreSQL using Docker Compose.
 
 ## Deployment
 
-The API is a normal long-running Node server with WebSockets, so it needs a host that keeps processes alive (for example Render, Railway or Fly.io). Serverless platforms such as Vercel cannot hold WebSocket connections.
+The application is deployed on Vercel with PostgreSQL hosted on Neon.
 
-Example with Render and a hosted PostgreSQL such as Neon:
+Production resources:
 
-- **Build command:** `npm install --include=dev && npx prisma generate && npm run build && mkdir -p dist/generated && cp -r src/generated/. dist/generated/`
-- **Start command:** `npx prisma migrate deploy && node dist/main.js`
-- Set every variable from the table above, with a production `DATABASE_URL` and `FRONTEND_URL` set to your deployed frontend address (no trailing slash)
-- Use new random JWT secrets in production, never the local ones
+- Backend: https://social-backend-gray.vercel.app
+- Live Health: https://social-backend-gray.vercel.app/api/v1/health/live
+- Application Health: https://social-backend-gray.vercel.app/api/v1/health
+- Swagger Documentation: https://social-backend-gray.vercel.app/api/docs
+
+**Note:** Vercel serverless functions do not support persistent WebSocket connections. For production deployments requiring continuous Socket.IO connections, use a long-running hosting platform such as Render, Railway or Fly.io.
 
 ## Author
 
-Michael Agwogie ([@michael-lfc](https://github.com/michael-lfc))
+**Michael Agwogie**
+
+GitHub: [@michael-lfc](https://github.com/michael-lfc)
