@@ -1,6 +1,6 @@
 // Loads .env first, so every setting is ready before the app modules load
 import 'dotenv/config';
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
@@ -31,7 +31,11 @@ async function bootstrap() {
     }),
   );
   app.enableCors({ origin: getAllowedOrigins(), credentials: true });
-  app.setGlobalPrefix('api/v1');
+
+  // Everything lives under /api/v1, except the friendly message at "/"
+  app.setGlobalPrefix('api/v1', {
+    exclude: [{ path: '/', method: RequestMethod.GET }],
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({
