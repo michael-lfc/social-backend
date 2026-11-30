@@ -1,0 +1,52 @@
+// Loads .env first, so every setting is ready before the app modules load
+import 'dotenv/config';
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
+import helmet from 'helmet';
+import { AppModule } from './app.module';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { getAllowedOrigins } from './config/cors';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+
+  const logger = app.get(WINSTON_MODULE_NEST_PROVIDER);
+  app.useLogger(logger);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false, // lets the Swagger UI load its assets
+    }),
+  );
+  app.enableCors({ origin: getAllowedOrigins(), credentials: true });
+  app.setGlobalPrefix('api/v1');
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+  app.useGlobalFilters(new AllExceptionsFilter(logger));
+  app.useGlobalInterceptors(new LoggingInterceptor(logger));
+
+  // Swagger docs
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Social App API')
+    .setDescription('Backend API for the Facebook-like social app')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/docs', app, document);
+
+  const port = process.env.PORT || 3000;
+  await app.listen(port);
+  logger.log(`Server running on port ${port}`, 'Bootstrap');
+  logger.log(`Swagger docs at /api/docs`, 'Bootstrap');
+}
+bootstrap();
