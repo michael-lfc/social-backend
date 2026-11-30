@@ -8,6 +8,111 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id                    String         @id @default(uuid())
+  email                 String         @unique
+  username              String         @unique
+  passwordHash          String
+  firstName             String
+  lastName              String
+  bio                   String?
+  avatarUrl             String?
+  refreshTokenHash      String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  avatarPublicId        String?
+  comments              Comment[]
+  notificationsSent     Notification[] @relation("NotificationActor")
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  posts                 Post[]
+  reactions             Reaction[]
+
+  @@map("users")
+}
+
+model Post {
+  id            String         @id @default(uuid())
+  content       String
+  authorId      String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  comments      Comment[]
+  notifications Notification[]
+  images        PostImage[]
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reactions     Reaction[]
+
+  @@index([authorId])
+  @@index([createdAt])
+  @@map("posts")
+}
+
+model PostImage {
+  id        String   @id @default(uuid())
+  url       String
+  publicId  String
+  postId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@map("post_images")
+}
+
+model Comment {
+  id            String         @id @default(uuid())
+  content       String
+  postId        String
+  authorId      String
+  parentId      String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent        Comment?       @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       Comment[]      @relation("CommentReplies")
+  post          Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([postId, createdAt])
+  @@index([parentId])
+  @@index([authorId])
+  @@map("comments")
+}
+
+model Reaction {
+  id        String       @id @default(uuid())
+  type      ReactionType
+  userId    String
+  postId    String
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  post      Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId, type])
+  @@map("reactions")
+}
+
+model Notification {
+  id           String           @id @default(uuid())
+  type         NotificationType
+  recipientId  String
+  actorId      String
+  postId       String
+  commentId    String?
+  reactionType ReactionType?
+  isRead       Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  actor        User             @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  comment      Comment?         @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  post         Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  recipient    User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead, createdAt])
+  @@map("notifications")
+}
+
 enum ReactionType {
   LIKE
   LOVE
@@ -21,110 +126,4 @@ enum NotificationType {
   POST_REACTION
   POST_COMMENT
   COMMENT_REPLY
-}
-
-model User {
-  id               String   @id @default(uuid())
-  email            String   @unique
-  username         String   @unique
-  passwordHash     String
-  firstName        String
-  lastName         String
-  bio              String?
-  avatarUrl        String?
-  avatarPublicId   String?
-  refreshTokenHash String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  posts                 Post[]
-  comments              Comment[]
-  reactions             Reaction[]
-  notificationsReceived Notification[] @relation("NotificationRecipient")
-  notificationsSent     Notification[] @relation("NotificationActor")
-
-  @@map("users")
-}
-
-model Post {
-  id            String         @id @default(uuid())
-  content       String
-  authorId      String
-  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  images        PostImage[]
-  comments      Comment[]
-  reactions     Reaction[]
-  notifications Notification[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-
-  @@index([authorId])
-  @@index([createdAt])
-  @@map("posts")
-}
-
-model PostImage {
-  id        String   @id @default(uuid())
-  url       String
-  publicId  String
-  postId    String
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-
-  @@index([postId])
-  @@map("post_images")
-}
-
-model Comment {
-  id            String         @id @default(uuid())
-  content       String
-  postId        String
-  post          Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
-  authorId      String
-  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  parentId      String?
-  parent        Comment?       @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies       Comment[]      @relation("CommentReplies")
-  notifications Notification[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-
-  @@index([postId, createdAt])
-  @@index([parentId])
-  @@index([authorId])
-  @@map("comments")
-}
-
-model Reaction {
-  id        String       @id @default(uuid())
-  type      ReactionType
-  userId    String
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  postId    String
-  post      Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-
-  @@unique([userId, postId])
-  @@index([postId, type])
-  @@map("reactions")
-}
-
-model Notification {
-  id           String           @id @default(uuid())
-  type         NotificationType
-  recipientId  String
-  recipient    User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
-  actorId      String
-  actor        User             @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
-  postId       String
-  post         Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
-  commentId    String?
-  comment      Comment?         @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  reactionType ReactionType?
-  isRead       Boolean          @default(false)
-  createdAt    DateTime         @default(now())
-
-  @@index([recipientId, isRead, createdAt])
-  @@map("notifications")
 }
